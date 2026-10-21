@@ -7,7 +7,7 @@ import {
   verifyAdminPassword,
   logoutAdmin,
   logoutAll,
-} from "./firebase-config.js?v=282";
+} from "./firebase-config.js?v=283";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -26,8 +26,8 @@ import {
   deleteField,
   Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=282";
-import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=282";
+import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=283";
+import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=283";
 
 // 톡 보관함 하위 카테고리별로 리스트 필터/에디터 드롭다운의 선택지가 다르다.
 // 따로 지정 안 한 하위 카테고리(일별 톡, 프리미엄 톡)는 인물 6명이 기본값.
@@ -1411,6 +1411,9 @@ async function findMissingLinkTitles(tableHtml, ownTitle) {
 // ── 뷰어 화면 ──
 const viewerPrevBtn = document.getElementById("viewer-prev-btn");
 const viewerNextBtn = document.getElementById("viewer-next-btn");
+const VIEWER_ARROW_PREV = viewerPrevBtn.innerHTML; // 화살표 아이콘(층 경계에서는 문 아이콘으로 바꿨다가 되돌린다)
+const VIEWER_ARROW_NEXT = viewerNextBtn.innerHTML;
+const VIEWER_DOOR_ICON = document.getElementById("list-next-btn").innerHTML; // 리스트의 층 이동 버튼과 같은 문 아이콘
 
 // 데스크탑에서 이전/다음 글 버튼이 항상 흰 박스(.viewer-card) 바로 양옆, 화면
 // 세로 중앙에 오도록 위치를 잡는다. position: fixed라 스크롤해도 안 움직이고,
@@ -1544,9 +1547,43 @@ async function renderViewerView(recordId) {
   // 드래그로 순서를 바꿨다면 그 순서가 여기에도 그대로 반영된다.
   const siblings = await fetchSortedRecords(data.category, data.subcategory);
   const index = siblings.findIndex((r) => r.id === recordId);
-  const prev = index > 0 ? siblings[index - 1] : null;
-  const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null;
+  let prev = index > 0 ? siblings[index - 1] : null;
+  let next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : null;
+  let prevIsFloor = false;
+  let nextIsFloor = false;
+  let prevLabel = "이전 글";
+  let nextLabel = "다음 글";
 
+  // 메인 스토리에서 층의 첫 글/마지막 글이면, 화살표 대신 문 버튼으로 이전 층의 마지막 글 / 다음 층의 첫 글로 넘어간다.
+  // 바로 옆 층에 기록이 없으면 기록이 있는 가장 가까운 층까지 건너뛴다.
+  if (data.category === "main_story" && index >= 0 && (!prev || !next)) {
+    const floors = cat?.subcategories ?? [];
+    const floorIdx = floors.findIndex((f) => f.id === data.subcategory);
+    const findEdge = async (step, pickLast) => {
+      for (let i = floorIdx + step; i >= 0 && i < floors.length; i += step) {
+        try {
+          const list = await fetchSortedRecords(data.category, floors[i].id);
+          if (list.length) return { record: pickLast ? list[list.length - 1] : list[0], floor: floors[i] };
+        } catch (e) {
+          console.error("옆 층 기록 조회 실패:", e.code, e.message);
+          return null;
+        }
+      }
+      return null;
+    };
+    if (floorIdx >= 0) {
+      const [p, n] = await Promise.all([!prev ? findEdge(-1, true) : null, !next ? findEdge(1, false) : null]);
+      if (p) { prev = p.record; prevIsFloor = true; prevLabel = `이전 층 (${p.floor.label})`; }
+      if (n) { next = n.record; nextIsFloor = true; nextLabel = `다음 층 (${n.floor.label})`; }
+    }
+  }
+
+  viewerPrevBtn.innerHTML = prevIsFloor ? VIEWER_DOOR_ICON : VIEWER_ARROW_PREV;
+  viewerNextBtn.innerHTML = nextIsFloor ? VIEWER_DOOR_ICON : VIEWER_ARROW_NEXT;
+  viewerPrevBtn.classList.toggle("is-floor", prevIsFloor);
+  viewerNextBtn.classList.toggle("is-floor", nextIsFloor);
+  viewerPrevBtn.setAttribute("aria-label", prevLabel);
+  viewerNextBtn.setAttribute("aria-label", nextLabel);
   viewerPrevBtn.classList.toggle("hidden", !prev);
   viewerNextBtn.classList.toggle("hidden", !next);
   viewerPrevBtn.onclick = prev ? () => { location.hash = `#/view/${prev.id}`; } : null;
