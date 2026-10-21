@@ -7,7 +7,7 @@ import {
   verifyAdminPassword,
   logoutAdmin,
   logoutAll,
-} from "./firebase-config.js?v=281";
+} from "./firebase-config.js?v=282";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -26,8 +26,8 @@ import {
   deleteField,
   Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=281";
-import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=281";
+import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=282";
+import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=282";
 
 // 톡 보관함 하위 카테고리별로 리스트 필터/에디터 드롭다운의 선택지가 다르다.
 // 따로 지정 안 한 하위 카테고리(일별 톡, 프리미엄 톡)는 인물 6명이 기본값.
@@ -1917,6 +1917,35 @@ function placeCursorInCell(cell) {
   sel.addRange(range);
 }
 
+// 방향키로 옮겨 간 행이 화면 밖(또는 위쪽 고정 툴바·아래쪽 고정 저장 바 뒤)에 있으면, 그 행이 보일 만큼만 화면을 움직인다.
+// 브라우저가 알아서 따라가 주는 기본 이동을 막고 커서를 직접 옮기기 때문에 여기서 대신 해 준다.
+function scrollRowIntoView(row, container) {
+  const GAP = 12;
+  let scroller = row.parentElement;
+  while (scroller && scroller !== document.body) {
+    const oy = getComputedStyle(scroller).overflowY;
+    if ((oy === "auto" || oy === "scroll") && scroller.scrollHeight > scroller.clientHeight) break;
+    scroller = scroller.parentElement;
+  }
+  const useWindow = !scroller || scroller === document.body;
+  const view = useWindow ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
+  let top = view.top;
+  let bottom = view.bottom;
+  const toolbar = container.closest("section")?.querySelector(".editor-toolbar");
+  if (toolbar && getComputedStyle(toolbar).position === "sticky") top = Math.max(top, toolbar.getBoundingClientRect().bottom);
+  const bar = document.getElementById("editor-bottom-bar");
+  if (bar && container === editorContent && bar.offsetHeight > 0) bottom = Math.min(bottom, bar.getBoundingClientRect().top);
+  top += GAP;
+  bottom -= GAP;
+  const rect = row.getBoundingClientRect();
+  let delta = 0;
+  if (rect.height > bottom - top || rect.top < top) delta = rect.top - top; // 위로 벗어났거나 화면보다 큰 행이면 위쪽에 맞춘다
+  else if (rect.bottom > bottom) delta = rect.bottom - bottom;
+  if (!delta) return;
+  if (useWindow) window.scrollBy(0, delta);
+  else scroller.scrollTop += delta;
+}
+
 // 표 안에서 위/아래 방향키를 누르면 같은 열의 위/아랫줄로 바로 이동한다.
 // (기본 동작은 줄 안의 옆 칸을 먼저 거쳐가서, 그걸 막고 세로 이동만 하게 함)
 function handleTableVerticalNav(e, container) {
@@ -1931,6 +1960,7 @@ function handleTableVerticalNav(e, container) {
   if (!targetCell) return;
   e.preventDefault();
   placeCursorInCell(targetCell);
+  scrollRowIntoView(targetRow, container);
 }
 
 editorContent.addEventListener("keydown", (e) => handleTableVerticalNav(e, editorContent));
