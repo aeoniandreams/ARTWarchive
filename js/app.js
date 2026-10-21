@@ -7,7 +7,7 @@ import {
   verifyAdminPassword,
   logoutAdmin,
   logoutAll,
-} from "./firebase-config.js?v=280";
+} from "./firebase-config.js?v=281";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -26,8 +26,8 @@ import {
   deleteField,
   Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=280";
-import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=280";
+import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=281";
+import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=281";
 
 // 톡 보관함 하위 카테고리별로 리스트 필터/에디터 드롭다운의 선택지가 다르다.
 // 따로 지정 안 한 하위 카테고리(일별 톡, 프리미엄 톡)는 인물 6명이 기본값.
@@ -1971,15 +1971,46 @@ document.getElementById("btn-add-row").addEventListener("click", () => {
   }
 });
 
-// 커서가 놓인 바로 그 행만 삭제한다. 실행취소(Ctrl+Z)로 되돌릴 수 있어서
-// 확인창 없이 바로 지운다.
+// 드래그로 잡아 둔 영역이 걸쳐 있는 표 행들을 모두 찾는다. 영역이 한 행 안이거나 커서만 있으면 그 행 하나다.
+// 드래그가 다음 행의 맨 앞 글자 앞(아무것도 안 잡힌 자리)에서 끝난 경우처럼 글자도 줄바꿈도 안 잡힌 행은 뺀다.
+function getSelectedRows() {
+  const sel = window.getSelection();
+  if (!sel.rangeCount) return [];
+  const rows = new Set();
+  for (let i = 0; i < sel.rangeCount; i++) {
+    const range = sel.getRangeAt(i);
+    if (!editorContent.contains(range.commonAncestorContainer)) continue;
+    const hits = Array.from(editorContent.querySelectorAll("tr")).filter((tr) => range.intersectsNode(tr));
+    hits.forEach((tr) => {
+      if (hits.length > 1 && !range.collapsed) {
+        // 이 행 안에서 실제로 잡힌 부분만 잘라 본다.
+        const part = range.cloneRange();
+        const whole = document.createRange();
+        whole.selectNodeContents(tr);
+        if (part.compareBoundaryPoints(Range.START_TO_START, whole) < 0) part.setStart(whole.startContainer, whole.startOffset);
+        if (part.compareBoundaryPoints(Range.END_TO_END, whole) > 0) part.setEnd(whole.endContainer, whole.endOffset);
+        const frag = part.cloneContents();
+        const empty = !part.toString() && !frag.querySelector("br, img");
+        if (empty) return;
+      }
+      rows.add(tr);
+    });
+  }
+  if (rows.size === 0) {
+    const tr = getCursorRow();
+    if (tr) rows.add(tr);
+  }
+  return Array.from(rows);
+}
+
+// 드래그로 잡은 행들을 한꺼번에(잡은 게 없으면 커서가 놓인 행 하나를) 삭제한다.
 document.getElementById("btn-delete-row").addEventListener("click", () => {
-  const tr = getCursorRow();
-  if (!tr) {
-    alert("커서를 삭제할 행(표 안의 칸)에 놓아주세요.");
+  const rows = getSelectedRows();
+  if (rows.length === 0) {
+    alert("삭제할 행(표 안의 칸)에 커서를 놓거나, 여러 행을 드래그해서 잡아 주세요.");
     return;
   }
-  tr.remove();
+  rows.forEach((tr) => tr.remove());
 });
 
 // 카테고리 줄 오른쪽의 도움말(접기/표 유지 문법 설명) 팝오버
