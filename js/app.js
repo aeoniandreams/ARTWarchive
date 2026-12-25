@@ -7,7 +7,7 @@ import {
   verifyAdminPassword,
   logoutAdmin,
   logoutAll,
-} from "./firebase-config.js?v=283";
+} from "./firebase-config.js?v=284";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -26,8 +26,9 @@ import {
   deleteField,
   Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=283";
-import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=283";
+import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=284";
+import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=284";
+import { assetDocId, loadProtectedAssets, clearAssetCache, restoreAssetPaths } from "./assets.js?v=284";
 
 // 톡 보관함 하위 카테고리별로 리스트 필터/에디터 드롭다운의 선택지가 다르다.
 // 따로 지정 안 한 하위 카테고리(일별 톡, 프리미엄 톡)는 인물 6명이 기본값.
@@ -131,6 +132,15 @@ async function loadLibrary() {
   return libraryTableHtml;
 }
 
+// ── 저장소에 두지 않는 그림(Firestore) ──
+const ASSET_SOURCE = {
+  getManifest: async () => (await getDoc(doc(db, "assets", "_manifest"))).data()?.files || {},
+  getFile: async (path) => {
+    const data = (await getDoc(doc(db, "assets", assetDocId(path)))).data();
+    return { mime: data.mime, bytes: data.data.toUint8Array() };
+  },
+};
+
 // ── 인증 ──
 loginBtn.addEventListener("click", async () => {
   loginError.textContent = "";
@@ -162,6 +172,17 @@ onAuthStateChanged(auth, async (user) => {
   const elapsed = Date.now() - (window.__pageLoadStart || Date.now());
   const remaining = Math.max(0, MIN_LOADING_MS - elapsed);
   if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+  if (user) {
+    // 그림을 다 받을 때까지는 로딩 화면을 그대로 둔다. 실패해도 사이트는 열린다(그림만 빠진다).
+    loadingView.classList.remove("hidden");
+    try {
+      await loadProtectedAssets(ASSET_SOURCE);
+    } catch (e) {
+      console.error("그림 목록 불러오기 실패:", e);
+    }
+  } else {
+    clearAssetCache();
+  }
   loadingView.classList.add("hidden");
 
   if (user) {
@@ -2231,7 +2252,7 @@ document.getElementById("save-record-btn").addEventListener("click", async () =>
   const category = recordCategoryDropdown.value;
   const subcategory = recordSubcategoryDropdown.value;
   const character = categoryHasFilter(category, subcategory) ? recordCharacterDropdown.value : null;
-  const tableHtml = editorContent.innerHTML;
+  const tableHtml = restoreAssetPaths(editorContent.innerHTML);
 
   let title;
   if (category === "talk") {
@@ -2368,7 +2389,7 @@ document.getElementById("btn-library-insert-image").addEventListener("click", ()
 });
 
 document.getElementById("save-library-btn").addEventListener("click", async () => {
-  const newTableHtml = libraryContent.innerHTML;
+  const newTableHtml = restoreAssetPaths(libraryContent.innerHTML);
   try {
     await setDoc(doc(adminDb, "settings", "library"), {
       tableHtml: newTableHtml,

@@ -2,3 +2,10 @@ node_modules/
 .env
 dist/
 build/
+
+# 저작권이 있는 그림: 공개 저장소에 올리지 않고 Firestore에 둔다 (tools/upload_assets.py)
+images/characters/
+images/emoticons/
+images/list-bg/
+images/home-bg.webp
+icons/
