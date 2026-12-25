@@ -2,11 +2,13 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getAuth,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
   signOut,
   setPersistence,
   browserLocalPersistence,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyD0lQ8r2kNNKdSd4LaAgQMzqU5RmOTdHSg",
@@ -23,22 +25,8 @@ const firebaseConfig = {
 // 주소가 공개 저장소에서 그대로 검색되지 않게 base64로 적는다(숨김일 뿐 비밀은 아니다).
 export const SHARED_LOGIN_EMAIL = atob("dmlld2VyQGV4YW1wbGUuY29t");
 
-// 관리자 모드 계정. 위 공용 계정과는 별도의 이메일/비밀번호로 Firebase
-// Authentication에 따로 만들어두세요. 기록 추가/수정/저장은 전부 이 계정을
-// 통해서만 나갑니다. Firestore 규칙 예시:
-//
-//   rules_version = '2';
-//   service cloud.firestore {
-//     match /databases/{database}/documents {
-//       match /{document=**} {
-//         allow read: if request.auth != null;
-//         allow write: if request.auth != null
-//                      && request.auth.token.email == "admin@example.com";
-//       }
-//     }
-//   }
-export const ADMIN_EMAIL = "admin@example.com";
-
+// 관리자 모드는 구글 계정으로 켠다. 관리자 이메일은 공개 저장소에 적지 않고 Firestore의
+// admins/{이메일} 문서로 관리한다(권한 규칙은 저장소의 firestore.rules).
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
@@ -56,9 +44,26 @@ export async function signInShared(password) {
   await signInWithEmailAndPassword(auth, SHARED_LOGIN_EMAIL, password);
 }
 
-export async function verifyAdminPassword(password) {
-  await setPersistence(adminAuth, browserLocalPersistence);
-  await signInWithEmailAndPassword(adminAuth, ADMIN_EMAIL, password);
+// 관리자 모드는 구글 로그인으로 켠다. 관리자 계정이 아닌 구글 계정은 바로 로그아웃시키고 false를 돌려준다.
+// (팝업 차단을 피하려면 버튼을 누른 그 자리에서 바로 불러야 해서, 앞에 await를 두지 않는다.)
+export async function signInAdmin() {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  const { user } = await signInWithPopup(adminAuth, provider);
+  if (await isAdminUser(user)) return true;
+  await signOut(adminAuth);
+  return false;
+}
+
+// 구글로 로그인한 계정이 admins 목록에 있는지 확인한다. 관리자가 아니면 규칙이 읽기 자체를 거부한다.
+export async function isAdminUser(user) {
+  if (!user?.providerData.some((p) => p.providerId === "google.com")) return false;
+  try {
+    return (await getDoc(doc(adminDb, "admins", user.email))).exists();
+  } catch (e) {
+    if (e.code === "permission-denied") return false;
+    throw e;
+  }
 }
 
 export async function logoutAdmin() {

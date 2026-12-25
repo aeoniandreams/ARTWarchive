@@ -6,7 +6,7 @@ service cloud.firestore {
     function isViewer() {
       return request.auth != null
              && request.auth.token.firebase.sign_in_provider == "password"
-             && request.auth.uid == "Mbp72NEMiUT8StcWWUfpLva0GAO2";
+             && request.auth.uid == "o19XZnclkbPROMMR6yLsztlvQhs2";
     }
 
     // 관리자: 구글로 로그인했고 admins/{이메일} 문서가 있는 계정.
@@ -18,16 +18,9 @@ service cloud.firestore {
              && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
     }
 
-    // 임시: 구글 로그인을 켜기 전까지 쓰는 기존 관리자(비밀번호) 계정. 전환 후 삭제.
-    function isOldAdmin() {
-      return request.auth != null
-             && request.auth.token.firebase.sign_in_provider == "password"
-             && request.auth.token.email == "admin@example.com";
-    }
-
     match /{collection}/{document=**} {
-      allow read: if (collection != "admins" && isViewer()) || isAdmin() || isOldAdmin();
-      allow write: if collection != "admins" && (isAdmin() || isOldAdmin());
+      allow read: if (collection != "admins" && isViewer()) || isAdmin();
+      allow write: if collection != "admins" && isAdmin();
     }
   }
 }

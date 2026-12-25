@@ -4,10 +4,11 @@ import {
   adminAuth,
   adminDb,
   signInShared,
-  verifyAdminPassword,
+  signInAdmin,
+  isAdminUser,
   logoutAdmin,
   logoutAll,
-} from "./firebase-config.js?v=286";
+} from "./firebase-config.js?v=287";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -26,9 +27,9 @@ import {
   deleteField,
   Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=286";
-import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=286";
-import { assetDocId, loadProtectedAssets, clearAssetCache, restoreAssetPaths } from "./assets.js?v=286";
+import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=287";
+import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=287";
+import { assetDocId, loadProtectedAssets, clearAssetCache, restoreAssetPaths } from "./assets.js?v=287";
 
 // 톡 보관함 하위 카테고리별로 리스트 필터/에디터 드롭다운의 선택지가 다르다.
 // 따로 지정 안 한 하위 카테고리(일별 톡, 프리미엄 톡)는 인물 6명이 기본값.
@@ -222,40 +223,27 @@ function applyAdminUI() {
   if (listSortableInstance) listSortableInstance.option("disabled", !isAdmin || !isDesktopViewport());
 }
 
-onAuthStateChanged(adminAuth, (user) => {
-  isAdmin = !!user;
+onAuthStateChanged(adminAuth, async (user) => {
+  let ok = false; // 다른 구글 계정이 잠깐 로그인돼도 관리자 화면은 열지 않는다.
+  try {
+    ok = await isAdminUser(user);
+  } catch (e) {
+    console.error("관리자 확인 실패:", e);
+  }
+  if (adminAuth.currentUser?.uid !== user?.uid) return; // 확인하는 사이에 로그인 상태가 바뀌었으면 버린다.
+  isAdmin = ok;
   applyAdminUI();
 });
 
-const adminPasswordModal = document.getElementById("admin-password-modal");
-const adminPasswordInput = document.getElementById("admin-password-input");
-const adminPasswordError = document.getElementById("admin-password-error");
-const adminPasswordSubmitBtn = document.getElementById("admin-password-submit-btn");
-
-function openAdminPasswordModal() {
-  adminPasswordInput.value = "";
-  adminPasswordError.textContent = "";
-  adminPasswordModal.classList.remove("hidden");
-  adminPasswordInput.focus();
-}
-
-function closeAdminPasswordModal() {
-  adminPasswordModal.classList.add("hidden");
-}
-
-async function trySubmitAdminPassword() {
-  const password = adminPasswordInput.value;
-  if (!password) return;
-  adminPasswordSubmitBtn.disabled = true;
-  adminPasswordError.textContent = "";
+async function enterAdminMode() {
   try {
-    await verifyAdminPassword(password);
-    closeAdminPasswordModal();
+    if (!(await signInAdmin())) alert("관리자 계정이 아닙니다.");
   } catch (e) {
+    // 팝업을 그냥 닫은 경우는 아무 말도 하지 않는다.
+    if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return;
     console.error("관리자 로그인 실패:", e.code, e.message);
-    adminPasswordError.textContent = "비밀번호가 올바르지 않습니다. (" + e.code + ")";
-  } finally {
-    adminPasswordSubmitBtn.disabled = false;
+    if (e.code === "auth/popup-blocked") alert("팝업이 차단되었습니다. 팝업을 허용한 뒤 다시 눌러 주세요.");
+    else alert("구글 로그인에 실패했습니다: " + (e.code || e.message));
   }
 }
 
@@ -263,14 +251,8 @@ sidebarModeBtn.addEventListener("click", async () => {
   if (isAdmin) {
     if (await confirmDialog("일반 모드로 돌아가시겠습니까?", "확인", "primary-btn")) logoutAdmin();
   } else {
-    openAdminPasswordModal();
+    enterAdminMode();
   }
-});
-
-document.getElementById("admin-password-cancel-btn").addEventListener("click", closeAdminPasswordModal);
-adminPasswordSubmitBtn.addEventListener("click", trySubmitAdminPassword);
-adminPasswordInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") trySubmitAdminPassword();
 });
 
 // 관리자 모드에서는 먼저 뷰어 모드로만 내려가고, 뷰어 모드에서 한 번 더
