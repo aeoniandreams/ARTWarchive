@@ -804,6 +804,17 @@ body.popup-open { overflow: hidden; }
   cursor: pointer;
 }
 .danger-btn:hover { background: #a93226; }
+/* 지우는 동작이 아닌 확인 버튼 */
+.primary-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  font-family: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
 
 /* ── 보이스 리스트: 긴 알약 모양 상자 ──
    대사는 왼쪽, 음성 재생 마이크는 오른쪽 끝. 줄바꿈 기준은 알약 너비에서

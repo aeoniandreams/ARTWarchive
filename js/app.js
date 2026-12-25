@@ -7,7 +7,7 @@ import {
   verifyAdminPassword,
   logoutAdmin,
   logoutAll,
-} from "./firebase-config.js?v=284";
+} from "./firebase-config.js?v=285";
 import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   collection,
@@ -26,9 +26,9 @@ import {
   deleteField,
   Bytes,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=284";
-import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=284";
-import { assetDocId, loadProtectedAssets, clearAssetCache, restoreAssetPaths } from "./assets.js?v=284";
+import { CATEGORIES, CHARACTERS, findCategory, findSubcategory } from "./categories.js?v=285";
+import { renderLog, parseLibraryTable, resizeContentImages } from "./render-log.js?v=285";
+import { assetDocId, loadProtectedAssets, clearAssetCache, restoreAssetPaths } from "./assets.js?v=285";
 
 // 톡 보관함 하위 카테고리별로 리스트 필터/에디터 드롭다운의 선택지가 다르다.
 // 따로 지정 안 한 하위 카테고리(일별 톡, 프리미엄 톡)는 인물 6명이 기본값.
@@ -259,9 +259,9 @@ async function trySubmitAdminPassword() {
   }
 }
 
-sidebarModeBtn.addEventListener("click", () => {
+sidebarModeBtn.addEventListener("click", async () => {
   if (isAdmin) {
-    logoutAdmin();
+    if (await confirmDialog("일반 모드로 돌아가시겠습니까?", "확인", "primary-btn")) logoutAdmin();
   } else {
     openAdminPasswordModal();
   }
@@ -692,13 +692,14 @@ async function toggleVoicePlayback(recordId, btn) {
 }
 
 // 사이트 안 확인 팝업. 확인을 누르면 true, 취소·바깥 클릭이면 false.
-function confirmDialog(message, okLabel = "삭제") {
+function confirmDialog(message, okLabel = "삭제", okClass = "danger-btn") {
   return new Promise((resolve) => {
     const modal = document.getElementById("confirm-modal");
     const okBtn = document.getElementById("confirm-modal-ok");
     const cancelBtn = document.getElementById("confirm-modal-cancel");
     document.getElementById("confirm-modal-text").textContent = message;
     okBtn.textContent = okLabel;
+    okBtn.className = okClass;
     const finish = (result) => {
       modal.classList.add("hidden");
       okBtn.removeEventListener("click", onOk);
