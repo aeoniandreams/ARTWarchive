@@ -1,10 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
-                   && request.auth.token.email == "admin@example.com";
+    // 뷰어: 공용 비밀번호로 로그인한 경우만. 로그인 방식까지 확인해서,
+    // 같은 이메일의 구글 로그인처럼 비밀번호를 거치지 않는 길은 막는다.
+    function isViewer() {
+      return request.auth != null
+             && request.auth.token.firebase.sign_in_provider == "password"
+             && request.auth.token.email == "user@gmail.com";
+    }
+
+    // 관리자: 구글로 로그인했고 admins/{이메일} 문서가 있는 계정.
+    // 관리자 이메일을 공개 저장소에 적지 않으려고 목록을 DB에 둔다.
+    function isAdmin() {
+      return request.auth != null
+             && request.auth.token.firebase.sign_in_provider == "google.com"
+             && request.auth.token.email_verified
+             && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+
+    // 임시: 구글 로그인을 켜기 전까지 쓰는 기존 관리자(비밀번호) 계정. 전환 후 삭제.
+    function isOldAdmin() {
+      return request.auth != null
+             && request.auth.token.firebase.sign_in_provider == "password"
+             && request.auth.token.email == "admin@example.com";
+    }
+
+    match /{collection}/{document=**} {
+      allow read: if (collection != "admins" && isViewer()) || isAdmin() || isOldAdmin();
+      allow write: if collection != "admins" && (isAdmin() || isOldAdmin());
     }
   }
 }
