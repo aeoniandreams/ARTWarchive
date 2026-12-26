@@ -20,7 +20,8 @@ const firebaseConfig = {
 // 지인들이 로그인창에서 입력하는 공용 비밀번호 계정. Firebase Authentication에
 // 이 이메일로 사용자를 만들어두세요. 읽기 전용 — Firestore 규칙에서 쓰기는
 // 아래 관리자 계정에게만 허용합니다.
-export const SHARED_LOGIN_EMAIL = "user@gmail.com";
+// 주소가 공개 저장소에서 그대로 검색되지 않게 base64로 적는다(숨김일 뿐 비밀은 아니다).
+export const SHARED_LOGIN_EMAIL = atob("dmlld2VyQGV4YW1wbGUuY29t");
 
 // 관리자 모드 계정. 위 공용 계정과는 별도의 이메일/비밀번호로 Firebase
 // Authentication에 따로 만들어두세요. 기록 추가/수정/저장은 전부 이 계정을
