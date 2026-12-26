@@ -23,7 +23,7 @@ const firebaseConfig = {
 // 이 이메일로 사용자를 만들어두세요. 읽기 전용 — Firestore 규칙에서 쓰기는
 // 아래 관리자 계정에게만 허용합니다.
 // 주소가 공개 저장소에서 그대로 검색되지 않게 base64로 적는다(숨김일 뿐 비밀은 아니다).
-export const SHARED_LOGIN_EMAIL = atob("dmlld2VyQGV4YW1wbGUuY29t");
+export const SHARED_LOGIN_EMAIL = atob("bXkuYWUwbmlhbmRyZWFtc0BnbWFpbC5jb20=");
 
 // 관리자 모드는 구글 계정으로 켠다. 관리자 이메일은 공개 저장소에 적지 않고 Firestore의
 // admins/{이메일} 문서로 관리한다(권한 규칙은 저장소의 firestore.rules).
